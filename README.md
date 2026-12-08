@@ -53,10 +53,11 @@ The hi score is kept on the badge, in `/data/deeppacket.hi`.
 
 ## Installing
 
-Get `it.olografix.deeppacket.app` from the [releases](../../releases), or build it.
+Get the zip from the [releases](../../releases) and take `it.olografix.deeppacket.app` out of it,
+or build it.
 
 **Over Wi-Fi.** On the badge, connect to Wi-Fi and turn on the development service
-(Settings → Development). Then, from a computer on the same network:
+(the Development app, among the settings). Then, from a computer on the same network:
 
 ```bash
 curl -X PUT -F "elf=@it.olografix.deeppacket.app" http://BADGE_IP:6666/app/install
