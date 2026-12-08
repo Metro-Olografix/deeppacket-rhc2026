@@ -29,6 +29,14 @@ void dp_init(uint16_t* fb, int nw, int nh, void* mem, uint32_t seed, int start_w
 void dp_frame(uint32_t keys, float seconds);
 bool dp_paused(void);
 
+// Mostra per un attimo l'indicatore del volume (0..100).
+void dp_show_volume(int percent);
+
+// I 22 LED del badge (due file da 11, la seconda a ritroso) seguono il gioco: colore della rete,
+// lampi su bombe ed esplosioni, allarme del boss. Valori 0..255 gia' limitati in luminosita'.
+#define DP_LEDS 22
+void dp_leds(uint8_t rgb[DP_LEDS][3]);
+
 // Fornite dalla piattaforma.
 void dp_platform_sound(enum DpSound sound, float volume);
 void dp_platform_music(bool on);

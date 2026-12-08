@@ -21,7 +21,8 @@ vertical, 240×320.
 
 | Button | |
 |---|---|
-| Cross | move. The guns fire by themselves |
+| Cross, left/right | move. The guns fire by themselves |
+| Cross, up/down | volume (it is the badge's own volume) |
 | B | null route: clears every enemy shot and hurts everything on screen. On the title: start |
 | Play | start, pause |
 | A | quit (it is the badge's own "back" button) |
@@ -48,6 +49,10 @@ Leave the title alone for ten seconds and the game plays itself.
 | Trojan | 120 | armoured (two hits), fires in fans of three |
 | Locker | 200 | three hits; stops, charges, and its beam jams your guns for four seconds |
 | Bot | 40 | steers at you and rams |
+
+The 22 LEDs follow the game: the colour of the network (cyan to red as integrity drops) with a
+scanner going back and forth, a flash in the colour of each enemy shot down, white on a null route,
+blinking red when a C2 core arrives.
 
 The hi score is kept on the badge, in `/data/deeppacket.hi`.
 
@@ -125,6 +130,14 @@ Two things that cost time:
   for that is not exported to apps: the game sets the same two expander pins, and checks them
   while it plays because the firmware turns the 5 V boost off with the LEDs. The app's main
   thread mixes and writes to the Tactility audio stream; the game runs in an LVGL timer.
+- **LEDs.** The strip belongs to the firmware's NeoPixel service, which offers nothing to apps.
+  While the game runs it takes the LED pin (GPIO3) away from the firmware's RMT channel and
+  bit-bangs the WS2812 protocol itself, timed on the CPU cycle counter with interrupts off for
+  0.7 ms a frame; on exit the pin goes back as it was.
+- **Files.** Nothing is written to flash from the LVGL timer the game runs in. While flash is
+  written the cache is off, and a task whose stack is in external RAM crashes in the middle of
+  the write: that is how version 0.2.0 could wreck the data partition when it saved a hi score.
+  The game now hands the score to the app's main thread, whose stack is in internal RAM.
 - **Quitting.** The A button closes the app in front, whatever the app does. The game never
   quits by itself.
 
@@ -159,6 +172,10 @@ cc -O1 -g -fsanitize=address,undefined -Imain/Source host/snd_test.c main/Source
 ```
 
 ## Known problems
+
+- **Do not use 0.2.0.** It saved the hi score from the wrong thread and could crash the badge at
+  game over, leaving the data partition unreadable (apps and settings gone until it is flashed
+  again). Fixed in 0.3.1.
 
 - During the first tests the panel went white a few times while the game kept running. It has
   not happened again since the game took over the whole screen, and the cause was never found.

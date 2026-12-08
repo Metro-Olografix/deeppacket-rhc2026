@@ -8,7 +8,7 @@
 #include <string.h>
 
 #define SR SND_RATE
-#define MASTER 0.8f
+#define MASTER 1.15f // sopra 1 i picchi piu' alti vengono tagliati: sull'altoparlante del badge conta di piu' farsi sentire
 #define MUSIC_VOL 0.55f
 #define VOICES 6
 

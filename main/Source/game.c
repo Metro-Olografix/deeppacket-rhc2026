@@ -406,6 +406,11 @@ typedef struct {
 
     uint32_t keys, prev_keys;
     float acc;
+
+    int vol;
+    float vol_t;
+    Rgb led_col;      // l'ultimo evento, per il lampo dei LED
+    float led_pulse;
 } Game;
 
 static Game* g;
@@ -671,6 +676,7 @@ static void leak(Enemy* e) {
     popup_int(clampf(e->x, 20, W - 20), FIRE_Y - 12, "-%d%%", loss, C_RED, 1);
     burst(clampf(e->x, 4, W - 4), FIRE_Y, 10, C_RED, 80, 0.5f);
     dp_platform_sound(DP_SND_LEAK, 0.5f);
+    g->led_col = C_RED; g->led_pulse = 1;
     g->shake = fmaxf(g->shake, 0.15f);
     if (e->row < 0) { e->dead = true; return; }
     float sx, sy;
@@ -793,6 +799,7 @@ static void kill_enemy(Enemy* e) {
     add_score(pts * m);
     popup_int(e->x, e->y - 4, "%d", pts * m, KINDS[e->kind].col, 1);
     explode(e->x, e->y, KINDS[e->kind].col, false);
+    g->led_col = KINDS[e->kind].col; g->led_pulse = 1;
     dp_platform_sound(DP_SND_BOOM, 0.42f);
     float chance = (e->kind == K_TROJAN || e->kind == K_LOCKER) ? 0.16f : 0.07f;
     if (frand() < chance && g->n_powers < 2) drop_power(e->x, e->y);
@@ -972,6 +979,7 @@ static void collect(int kind) {
             break;
     }
     ring(p->x, p->y, 90, 0.35f, C_WHITE);
+    g->led_col = C_YELLOW; g->led_pulse = 1;
 }
 
 static void collide(void) {
@@ -1208,6 +1216,7 @@ static void update_fx(void) {
     g->n_popups = m;
     if (g->shake > 0) g->shake = fmaxf(0, g->shake - DT * 1.6f);
     if (g->flash > 0) g->flash = fmaxf(0, g->flash - DT * 2.2f);
+    if (g->led_pulse > 0) g->led_pulse = fmaxf(0, g->led_pulse - DT * 3.5f);
 }
 
 static void step(bool start, bool bomb_pressed) {
@@ -1447,8 +1456,8 @@ static void draw_title(void) {
         text_r(buf, W - 6, y - 8, 1, ca(C_WHITE, 0.9f));
     }
 
-    text_c("CROSS MOVE   B NULL ROUTE", W / 2, 240, 1, c565(C_DIM));
-    text_c("PLAY START/PAUSE   A EXIT", W / 2, 251, 1, c565(C_DIM));
+    text_c("LEFT/RIGHT MOVE   UP/DOWN VOLUME", W / 2, 240, 1, c565(C_DIM));
+    text_c("B NULL ROUTE   PLAY START   A EXIT", W / 2, 251, 1, c565(C_DIM));
     if (g->tick % 50 < 34) text_c("PRESS PLAY", W / 2, 266, 2, 0xFFFF);
     snprintf(buf, sizeof(buf), "HI SCORE %07d", g->hi);
     text_c(buf, W / 2, 287, 1, c565(C_YELLOW));
@@ -1531,6 +1540,16 @@ static void draw_world(void) {
         text_c("PLAY TO RESUME", W / 2, 168, 1, c565(C_DIM));
     }
     if (g->demo && g->state == ST_PLAY && g->tick % 60 < 40) text_c("DEMO - PRESS PLAY", W / 2, 262, 1, ca(C_WHITE, 0.9f));
+    if (g->vol_t > 0) {
+        char buf[16];
+        float a = fminf(1, g->vol_t / 0.3f);
+        rect(W / 2 - 66, 26, 132, 13, 0);
+        text("VOL", W / 2 - 62, 29, 1, ca(C_DIM, a));
+        rect(W / 2 - 40, 30, 80, 5, ca(0x1b2140, a));
+        rect(W / 2 - 40, 30, 80 * g->vol / 100, 5, ca(C_CYAN, a));
+        snprintf(buf, sizeof(buf), "%d", g->vol);
+        text_r(buf, W / 2 + 62, 29, 1, ca(C_WHITE, a));
+    }
 }
 
 // ── interfaccia ────────────────────────────────────────────────────────────
@@ -1564,6 +1583,7 @@ void dp_frame(uint32_t keys, float seconds) {
     bool start = (keys & DP_KEY_START) && !(g->prev_keys & DP_KEY_START);
     bool bomb_pressed = (keys & DP_KEY_BOMB) && !(g->prev_keys & DP_KEY_BOMB);
 
+    if (g->vol_t > 0) g->vol_t -= seconds; // anche in pausa
     g->acc += seconds;
     if (g->acc > 5 * DT) g->acc = 5 * DT; // dopo un intoppo non si rincorre il tempo perso
     while (g->acc >= DT) {
@@ -1573,4 +1593,61 @@ void dp_frame(uint32_t keys, float seconds) {
         g->prev_keys = keys;
     }
     draw_world();
+}
+
+void dp_show_volume(int percent) {
+    g->vol = percent < 0 ? 0 : percent > 100 ? 100 : percent;
+    g->vol_t = 1.6f;
+}
+
+// ── LED ────────────────────────────────────────────────────────────────────
+
+#define LED_MAX 0.22f // tetto di luminosita': 22 LED accesi a pieno sono troppi, per gli occhi e per la batteria
+
+void dp_leds(uint8_t rgb[DP_LEDS][3]) {
+    static const Rgb chase[6] = {C_PINK, C_CYAN, C_YELLOW, C_GREEN, C_ORANGE, C_ICE};
+    float t = g->time;
+    float sweep = 5 + 5 * sinf(t * 3);
+    for (int i = 0; i < DP_LEDS; i++) {
+        int pos = i < 11 ? i : 21 - i; // la seconda fila corre a ritroso: cosi' le due file vanno insieme
+        Rgb base = 0;
+        float lvl = 0;
+        if (g->paused) {
+            lvl = 0;
+        } else if (g->state == ST_TITLE) {
+            base = chase[(pos + (int)(t * 5)) % 6];
+            lvl = 0.3f;
+        } else if (g->state == ST_OVER) {
+            base = C_RED;
+            lvl = 0.15f + 0.25f * (0.5f + 0.5f * sinf(t * 2.5f));
+        } else {
+            // il colore della rete (dal ciano al rosso con l'integrita') e uno scanner che va e viene
+            base = lerp_rgb(C_RED, C_CYAN, g->integr / 100);
+            float d = fabsf((float)pos - sweep);
+            lvl = 0.07f + (d < 1.6f ? 0.4f * (1 - d / 1.6f) : 0);
+            if (g->boss.on) {
+                base = g->boss.hp * 2 < g->boss.max_hp ? 0xff5a3d : C_PINK;
+                lvl += 0.2f * (0.5f + 0.5f * sinf(t * 8));
+            }
+            if (g->boss_banner && g->banner > 0) { // allarme: rosso che lampeggia
+                base = C_RED;
+                lvl = g->tick % 16 < 8 ? 0.8f : 0.0f;
+            }
+            if (g->player.locked > 0 && g->tick % 10 < 5) {
+                base = C_PINK;
+                lvl = 0.6f;
+            }
+        }
+        float c[3] = {(float)((base >> 16) & 0xFF) * lvl, (float)((base >> 8) & 0xFF) * lvl, (float)(base & 0xFF) * lvl};
+        if (!g->paused) {
+            float p = g->led_pulse * 0.7f, f = g->flash * 255;
+            c[0] += (float)((g->led_col >> 16) & 0xFF) * p + f;
+            c[1] += (float)((g->led_col >> 8) & 0xFF) * p + f;
+            c[2] += (float)(g->led_col & 0xFF) * p + f;
+        }
+        for (int k = 0; k < 3; k++) {
+            float v = (c[k] > 255 ? 255 : c[k]) * LED_MAX;
+            rgb[i][k] = (uint8_t)v;
+        }
+    }
 }
