@@ -1,0 +1,9 @@
+b2/
+build/
+build.log
+sdkconfig
+sdkconfig.old
+undef.txt
+pkg/
+*.app
+.DS_Store
