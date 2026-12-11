@@ -23,10 +23,11 @@ vertical, 240×320.
 |---|---|
 | Cross, left/right | move. The guns fire by themselves |
 | Cross, up/down | volume (it is the badge's own volume) |
-| B | null route: clears every enemy shot and hurts everything on screen. On the title: start |
+| Prev (rewind) | null route: clears every enemy shot and hurts everything on screen. On the title: start |
+| B | nothing: it sits next to A, and a slip there used to end the game |
 | Play | start, pause |
 | A | quit (it is the badge's own "back" button) |
-| Prev | re-initialise the screen, see [Known problems](#known-problems) |
+| Next (fast forward) | re-initialise the screen, see [Known problems](#known-problems) |
 
 Leave the title alone for ten seconds and the game plays itself.
 
@@ -179,7 +180,7 @@ cc -O1 -g -fsanitize=address,undefined -Imain/Source host/snd_test.c main/Source
 
 - During the first tests the panel went white a few times while the game kept running. It has
   not happened again since the game took over the whole screen, and the cause was never found.
-  The Prev button re-initialises the panel.
+  The Next button re-initialises the panel.
 - The comments in the source are in Italian.
 
 ## Credits and license

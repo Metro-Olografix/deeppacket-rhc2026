@@ -1457,7 +1457,7 @@ static void draw_title(void) {
     }
 
     text_c("LEFT/RIGHT MOVE   UP/DOWN VOLUME", W / 2, 240, 1, c565(C_DIM));
-    text_c("B NULL ROUTE   PLAY START   A EXIT", W / 2, 251, 1, c565(C_DIM));
+    text_c("PREV NULL ROUTE  PLAY START  A EXIT", W / 2, 251, 1, c565(C_DIM));
     if (g->tick % 50 < 34) text_c("PRESS PLAY", W / 2, 266, 2, 0xFFFF);
     snprintf(buf, sizeof(buf), "HI SCORE %07d", g->hi);
     text_c(buf, W / 2, 287, 1, c565(C_YELLOW));

@@ -61,6 +61,7 @@
 #define K_UP     (1u << 6)
 #define K_PREV   (1u << 8)
 #define K_A      (1u << 9)
+#define K_NEXT   (1u << 16) // non e' sull'expander: e' GPIO0 dell'ESP32, a massa quando premuto
 
 static uint16_t* fb;    // il fotogramma che il gioco disegna
 static uint16_t* shown; // quello che c'e' adesso sul pannello
@@ -256,7 +257,8 @@ static uint32_t read_keys(void) {
               i2c_controller_read_register(i2c, 0x58, 0x01, &p1, 1, 100) == ERROR_NONE;
     device_put(i2c);
     if (!ok) return raw_keys; // una lettura fallita non deve sembrare un rilascio
-    return (((uint32_t)(uint8_t)~p1) << 8) | (uint8_t)~p0;
+    uint32_t next = (REG_READ(GPIO_IN_REG) & 1u) ? 0 : K_NEXT; // il firmware lo tiene in ingresso con pull-up
+    return next | (((uint32_t)(uint8_t)~p1) << 8) | (uint8_t)~p0;
 }
 
 // ── schermo ────────────────────────────────────────────────────────────────
@@ -299,7 +301,7 @@ static void present(void) {
     device_put(display);
 }
 
-// Riparo d'emergenza (tasto Prev): re-inizializza il pannello. In alcune partite di prova e'
+// Riparo d'emergenza (tasto Next): re-inizializza il pannello. In alcune partite di prova e'
 // diventato bianco con il gioco che continuava a girare; la causa non e' stata trovata.
 static void repair_display(void) {
     struct Device* display = NULL;
@@ -334,13 +336,14 @@ static void tick(lv_timer_t* t) {
 
     raw_prev = raw_keys;
     raw_keys = read_keys();
-    if ((raw_keys & K_PREV) && !(raw_prev & K_PREV)) repair_display();
+    if ((raw_keys & K_NEXT) && !(raw_prev & K_NEXT)) repair_display();
 
     // Con il badge ruotato in senso orario il tasto "su" della croce punta a sinistra.
     uint32_t keys = 0;
     if (raw_keys & K_UP) keys |= DP_KEY_LEFT;
     if (raw_keys & K_DOWN) keys |= DP_KEY_RIGHT;
-    if (raw_keys & K_B) keys |= DP_KEY_BOMB;
+    // La bomba sta su Prev (riavvolgi), accanto a Play: B e' attaccato ad A, che chiude il gioco.
+    if (raw_keys & K_PREV) keys |= DP_KEY_BOMB;
     if (raw_keys & K_PLAY) keys |= DP_KEY_START;
 
 #ifdef DP_TEST_SAVE
